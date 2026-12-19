@@ -4,10 +4,10 @@ on:
   push:
     branches:
       - main
-  paths:
-    - 'App/**'
-    - 'requirements.txt'
-    - '.github/workflows/**'
+    paths:
+      - 'App/**'
+      - 'requirements.txt'
+      - '.github/workflows/**'
   pull_request:
     branches:
       - main
