@@ -5,9 +5,9 @@ on:
     branches:
       - main
   paths:
-      - 'App/**'
-      - 'requirements.txt'
-      - '.github/workflows/**'
+    - 'App/**'
+    - 'requirements.txt'
+    - '.github/workflows/**'
   pull_request:
     branches:
       - main
