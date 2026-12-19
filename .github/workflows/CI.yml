@@ -35,7 +35,7 @@ jobs:
 
       - name: Run Hadolint
         run: |
-          docker run --rm -i hadolint/hadolint:v2.12.0 < app/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.12.0 < App/Dockerfile
 
   build_image: 
       runs-on: ubuntu-latest 
@@ -63,7 +63,7 @@ jobs:
         - name: build time 
           uses: docker/build-push-action@v6 
           with: 
-            context: app/
+            context: .
             load: true 
             push: false 
             tags: ${{steps.img_tag.outputs.tags}}
@@ -113,7 +113,7 @@ jobs:
         run: docker load -i image.tar
       - name: run image
         run: |
-          docker run -d --name my-nginx-app-test -p 8080:8080 ${{needs.build_image.outputs.tags}}
+          docker run -d --name streamlit-app -p 8501:8501 ${{needs.build_image.outputs.tags}}
       - name: check image
         run: |
           docker images
