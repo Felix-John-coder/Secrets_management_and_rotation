@@ -63,7 +63,7 @@ jobs:
         - name: build time 
           uses: docker/build-push-action@v6 
           with: 
-            context: .
+            context: App/
             load: true 
             push: false 
             tags: ${{steps.img_tag.outputs.tags}}
