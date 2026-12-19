@@ -60,7 +60,7 @@ jobs:
               type=sha,format=long 
               type=raw,value=latest 
        
-          # This build and package the image for deployment
+          # This build and package the image
         - name: build time 
           uses: docker/build-push-action@v6 
           with: 
