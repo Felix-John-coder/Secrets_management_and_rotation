@@ -39,7 +39,7 @@ jobs:
 
   build_image: 
       runs-on: ubuntu-latest 
-      timeout-minutes: 1
+      timeout-minutes: 2
       outputs:
         tags: ${{ steps.saved.outputs.outputTag }}
       needs: lint
