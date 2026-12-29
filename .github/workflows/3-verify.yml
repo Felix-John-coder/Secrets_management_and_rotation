@@ -40,12 +40,14 @@ jobs:
           set -euo pipefail
           want=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" \
             --query SecretString --output text | jq -j .DATABRICKS_TOKEN | sha256sum)
+          container=$(kubectl --context minikube get deploy my-app -n "$NS" \
+            -o jsonpath='{.spec.template.spec.containers[0].name}')
           pods=$(kubectl --context minikube get pods -n "$NS" -l app.kubernetes.io/name=my-app -o json |
             jq -r '.items[] | select(.status.phase=="Running" and .metadata.deletionTimestamp==null) | .metadata.name')
           if [ -z "$pods" ]; then echo "::error::No running pods"; exit 1; fi
           for pod in $pods; do
             # shellcheck disable=SC2016
-            got=$(kubectl --context minikube exec -n "$NS" "$pod" -c app -- \
+            got=$(kubectl --context minikube exec -n "$NS" "$pod" -c "$container" -- \
               sh -c 'printf %s "$DATABRICKS_TOKEN" | sha256sum')
             if [ "$got" != "$want" ]; then echo "::error::$pod has a stale token"; exit 1; fi
             echo "$pod can read secrets OK"
