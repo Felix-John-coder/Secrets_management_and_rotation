@@ -7,7 +7,7 @@ on:
     paths:
       - 'App/**'
       - 'requirements.txt'
-      - '.github/workflows/**'
+      - '.github/workflows/CI.yml'
   pull_request:
     branches:
       - main

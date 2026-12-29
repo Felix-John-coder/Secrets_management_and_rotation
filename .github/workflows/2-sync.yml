@@ -57,6 +57,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
         run: |
           set -euo pipefail
+          sudo apt install -y gh
           json=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" \
             --query SecretString --output text)
           for key in DATABRICKS_HOST DATABRICKS_TOKEN; do
