@@ -52,7 +52,7 @@ jobs:
           echo "::error::ESO did not sync the new value"
           exit 1
 
-      - name: Update GitHub secrets
+      - name: Update GitHub secrets automatedly
         env:
           GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
         run: |
@@ -64,8 +64,3 @@ jobs:
             echo "::add-mask::$value"
             printf '%s' "$value" | gh secret set "$key" --repo "$GITHUB_REPOSITORY"
           done
-
-      - name: Rolling restart
-        run: |
-          kubectl --context minikube rollout restart deploy/secrets-app -n "$NS"
-          kubectl --context minikube rollout status deploy/secrets-app -n "$NS" --timeout=180s
