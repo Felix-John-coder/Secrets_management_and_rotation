@@ -1,0 +1,52 @@
+name: 3-verify-secrets
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [2-sync-secrets]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: secrets-staging
+  cancel-in-progress: false
+
+env:
+  AWS_ENDPOINT_URL: http://localhost:4566
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_DEFAULT_REGION: us-east-1
+  AWSCLI_VERSION: 1.46.3
+  SECRET_ID: dev/databricks
+  NS: staging
+
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 10
+    steps:
+      - name: Install pinned AWS CLI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "awscli==$AWSCLI_VERSION"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Every running pod has the current token
+        run: |
+          set -euo pipefail
+          want=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" \
+            --query SecretString --output text | jq -j .DATABRICKS_TOKEN | sha256sum)
+          pods=$(kubectl --context minikube get pods -n "$NS" -l app=secrets-app -o json |
+            jq -r '.items[] | select(.status.phase=="Running" and .metadata.deletionTimestamp==null) | .metadata.name')
+          if [ -z "$pods" ]; then echo "::error::No running pods"; exit 1; fi
+          for pod in $pods; do
+            # shellcheck disable=SC2016
+            got=$(kubectl --context minikube exec -n "$NS" "$pod" -c app -- \
+              sh -c 'printf %s "$DATABRICKS_TOKEN" | sha256sum')
+            if [ "$got" != "$want" ]; then echo "::error::$pod has a stale token"; exit 1; fi
+            echo "$pod OK"
+          done

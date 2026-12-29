@@ -1,0 +1,36 @@
+name: 1-validate-secret-config
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'kubernete/**'
+      - '.github/workflows/*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate manifests against the cluster
+        working-directory: kubernete
+        run: |
+          for f in externalsecret.yml deployment.yml service.yml; do
+            kubectl --context minikube apply -n staging --dry-run=server -f "$f"
+          done
+
+      - name: Block :latest images
+        working-directory: kubernete
+        run: |
+          if grep -nE 'image:.*:latest' ./*.yml; then
+            echo "::error::Pin image versions"
+            exit 1
+          fi

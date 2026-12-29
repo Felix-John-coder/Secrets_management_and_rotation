@@ -1,0 +1,70 @@
+name: 2-sync-secrets
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [1-validate-secret-config]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: secrets-staging
+  cancel-in-progress: false
+
+env:
+  AWS_ENDPOINT_URL: http://localhost:4566
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_DEFAULT_REGION: us-east-1
+  AWSCLI_VERSION: 1.46.3
+  SECRET_ID: dev/databricks
+  NS: staging
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 15
+    steps:
+      - name: Install pinned AWS CLI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "awscli==$AWSCLI_VERSION"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Force ESO sync and wait for the new value
+        run: |
+          set -euo pipefail
+          want=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" \
+            --query SecretString --output text | jq -j .DATABRICKS_TOKEN | sha256sum)
+          kubectl --context minikube annotate externalsecret databricks -n "$NS" \
+            force-sync="$(date +%s)" --overwrite
+          for _ in $(seq 1 30); do
+            got=$(kubectl --context minikube get secret databricks-credentials -n "$NS" \
+              -o jsonpath='{.data.DATABRICKS_TOKEN}' | base64 -d | sha256sum)
+            if [ "$got" = "$want" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::ESO did not sync the new value"
+          exit 1
+
+      - name: Update GitHub secrets
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+        run: |
+          set -euo pipefail
+          json=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" \
+            --query SecretString --output text)
+          for key in DATABRICKS_HOST DATABRICKS_TOKEN; do
+            value=$(jq -er --arg k "$key" '.[$k]' <<<"$json")
+            echo "::add-mask::$value"
+            printf '%s' "$value" | gh secret set "$key" --repo "$GITHUB_REPOSITORY"
+          done
+
+      - name: Rolling restart
+        run: |
+          kubectl --context minikube rollout restart deploy/secrets-app -n "$NS"
+          kubectl --context minikube rollout status deploy/secrets-app -n "$NS" --timeout=180s
