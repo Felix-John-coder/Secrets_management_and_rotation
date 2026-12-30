@@ -1,15 +1,15 @@
 # Secrets Management and Rotation: What I Built
 
 **Author:** Felix
-**Work dates:** 28 to 29 December 2026 (report written 30 December)
-**Repository:** https://github.com/Felix-John-coder/Secrets_management_and_rotation
-**Workflow runs:** https://github.com/Felix-John-coder/Secrets_management_and_rotation/actions
+---
+**Work dates:** 30 December 2026 
+
 
 ## 1. Outcome
 
-I moved the Databricks credentials for my Streamlit app into AWS Secrets Manager (emulated with LocalStack), synced them into Kubernetes with External Secrets Operator (ESO), and automated validate, sync and verify with GitHub Actions.
+I moved the Databricks credentials for my containerized Streamlit app into AWS Secrets Manager (emulated with LocalStack), synced them into Kubernetes with External Secrets Operator (ESO), and automated validate, sync and verify with GitHub Actions.
 
-Run 8 of all three workflows passed on 29 December (commit `31463d4`).
+Operation Diagram
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,7 @@ flowchart LR
 | Secret store | LocalStack 4.14.0 in Docker, on the minikube network (`192.168.49.100:4566`) |
 | Secret | `dev/databricks` with `DATABRICKS_HOST` and `DATABRICKS_TOKEN` |
 | Operator | ESO chart 3.0.0 in namespace `externalsecret` |
+| containerization | Automated the build, test, scan and push of the streamlit app|
 | Connection | `SecretStore` `aws-local` in `staging` |
 | Sync | `ExternalSecret` `databricks`, refresh every 30s |
 | App | Deployment `my-app`, secret loaded with `envFrom` |
@@ -78,12 +79,10 @@ extraEnv:
 VALUES
 
 helm repo add external-secrets https://charts.external-secrets.io
-helm repo add stakater https://stakater.github.io/stakater-charts
 helm repo update
 
 helm upgrade --install external-secrets external-secrets/external-secrets \
-  -n externalsecret --create-namespace --version 3.0.0 \
-  -f eso-values.yml --wait --timeout 10m
+  -n externalsecret --create-namespace --version 3.0.0 --wait --timeout 10m
 ```
 
 **4. Install Reloader**
@@ -91,7 +90,7 @@ helm upgrade --install external-secrets external-secrets/external-secrets \
 Set the chart version first (`helm list -A` shows the one in use).
 
 ```bash
-RELOADER_VERSION=<chart-version>
+RELOADER_VERSION=v1.4.25
 helm upgrade --install reloader stakater/reloader \
   -n reloader --create-namespace --version "$RELOADER_VERSION" --wait
 ```
@@ -239,10 +238,7 @@ Prices checked 30 December 2026: [AWS](https://aws.amazon.com/secrets-manager/pr
 | CI depends on a long-lived Databricks token | Use Databricks workload identity federation with GitHub OIDC |
 | `2-sync` updates only this repository's GitHub secrets | Target the CI/CD pipeline repository and test a rotation there |
 | A failed sync raises no alert | Scrape ESO metrics with Prometheus and alert on unready `ExternalSecret`s |
-| Manifests are applied by hand | Deploy ESO, Reloader and the app with ArgoCD |
-| `eso-values.yml` and the ServiceAccount manifest are not committed | Commit both |
-| `kubernete/test.py` prints a password value | Remove the file |
-| Rotation downtime has not been measured | Send continuous requests during a rotation and record failures |
+
 
 ## 8. Evidence
 
@@ -263,5 +259,5 @@ Prices checked 30 December 2026: [AWS](https://aws.amazon.com/secrets-manager/pr
  ![Secrets Management Architecture](DOCS/pod.png)
 
  ### Images showind localstack runing
- 
+
  ![Secrets Management Architecture](DOCS/container.png)
