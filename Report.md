@@ -1,4 +1,4 @@
-# Secrets Management and Rotation: What I Built
+# Secrets Management and Key Rotation:
 
 **Author:** Felix
 ---
@@ -243,7 +243,7 @@ Prices checked 30 December 2026: [AWS](https://aws.amazon.com/secrets-manager/pr
 ## 8. Evidence
 
 
-## `AWSCURRENT` and `AWSPREVIOUS` versions
+## `AWSCURRENT` and `AWSPREVIOUS` Secrets versions
 
 ![Secrets Management Architecture](DOCS/image.png)
 
@@ -258,6 +258,6 @@ Prices checked 30 December 2026: [AWS](https://aws.amazon.com/secrets-manager/pr
 
  ![Secrets Management Architecture](DOCS/pod.png)
 
- ### Images showind localstack runing
+ ### Images showing localstack runing
 
  ![Secrets Management Architecture](DOCS/container.png)
